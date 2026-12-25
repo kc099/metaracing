@@ -87,6 +87,9 @@ export const DURATIONS = [
   { minutes: 60, label: "1 hr" },
   { minutes: 90, label: "1.5 hr" },
   { minutes: 120, label: "2 hr" },
+  { minutes: 150, label: "2.5 hr" },
+  { minutes: 180, label: "3 hr" },
+  { minutes: 181, label: "3 hr+" }, // server value for "longer than 3 hours"
 ] as const;
 export const HEARD_FROM = ["Instagram", "Events", "Referral - Friend / Family", "YouTube", "Google"] as const;
 
@@ -193,6 +196,15 @@ export type CheckinResult =
   | { status: "counted" | "already_counted"; slot: Slot }
   | { status: "closed" };
 
+/** Answer to the public check-in form (no login, so no history in it). */
+export interface PublicCheckin {
+  status: "counted" | "already_counted";
+  name: string;
+  slot: Slot;
+  duration_minutes: number;
+  rig: RigRef;
+}
+
 export interface PlayerPayload {
   player: Player;
   sessions: PlaySession[];
@@ -258,6 +270,8 @@ export interface ScheduleConfig {
 
 export const publicApi = {
   schedule: (date?: string) => request<DayPlan & { status: VenueStatus }>("GET", `/schedule/${date ? `?date=${date}` : ""}`),
+  /** Active rigs, as added in the admin dashboard. */
+  rigs: () => request<RigRef[]>("GET", "/rigs/"),
 };
 
 // ---------------------------------------------------------------- players
@@ -268,7 +282,7 @@ export const playerAuth = {
   token: () => localStorage.getItem(PLAYER_TOKEN_KEY),
   save: (token: string) => localStorage.setItem(PLAYER_TOKEN_KEY, token),
   clear: () => localStorage.removeItem(PLAYER_TOKEN_KEY),
-  /** Hand the login's check-in result to the /me page once. */
+  /** Hand the registration's check-in result to the /me page once. */
   stashCheckin: (c: CheckinResult) => sessionStorage.setItem(LAST_CHECKIN_KEY, JSON.stringify(c)),
   takeCheckin: (): CheckinResult | null => {
     const raw = sessionStorage.getItem(LAST_CHECKIN_KEY);
@@ -281,15 +295,16 @@ export const playerAuth = {
   },
 };
 
-type LoginResponse = PlayerPayload & { token: string; checkin: CheckinResult };
+type LoginResponse = PlayerPayload & { token: string };
 
 export const playerApi = {
-  register: (body: RegisterBody) => request<LoginResponse>("POST", "/players/", { body }),
-  /** identifier = mobile number OR email */
+  register: (body: RegisterBody) => request<LoginResponse & { checkin: CheckinResult }>("POST", "/players/", { body }),
+  /** Shows history; never counts a session. identifier = mobile number OR email */
   lookup: (identifier: string) => request<LoginResponse>("POST", "/players/lookup/", { body: { identifier } }),
   me: () => request<PlayerPayload>("GET", "/players/me/", { token: playerAuth.token() }),
-  checkIn: () =>
-    request<PlayerPayload & { checkin: CheckinResult }>("POST", "/players/me/checkin/", { token: playerAuth.token() }),
+  /** Counts a session for the current slot. No login needed. */
+  checkIn: (body: { identifier: string; duration_minutes: number; rig: string }) =>
+    request<PublicCheckin>("POST", "/players/checkin/", { body }),
 };
 
 // ------------------------------------------------------------------ staff

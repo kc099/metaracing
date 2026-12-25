@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CheckCircle2, Clock, Flag, Loader2, Search, UserPlus } from "lucide-react";
+import { CalendarCheck, CheckCircle2, Clock, Flag, History, Loader2, UserPlus } from "lucide-react";
 import {
   ApiError,
   BIRTH_YEARS,
@@ -20,11 +20,14 @@ import {
   HEARD_FROM,
   PERSONAS,
   formatDay,
+  formatDuration,
   formatSlot,
   playerApi,
   playerAuth,
   publicApi,
+  type PublicCheckin,
   type RegisterBody,
+  type RigRef,
   type VenueStatus,
 } from "@/lib/api";
 
@@ -72,28 +75,36 @@ const registerSchema = z
 
 const labelCls = "text-xs uppercase tracking-widest font-racing";
 
-const lookupSchema = z.object({
-  identifier: z
-    .string()
-    .trim()
-    .min(1, "Enter your mobile number or email")
-    .refine(
-      (v) => (v.includes("@") ? z.string().email().safeParse(v).success : /^[6-9]\d{9}$/.test(v.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, ""))),
-      "Enter a valid 10-digit mobile number or an email",
-    ),
+const identifierSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter your mobile number or email")
+  .refine(
+    (v) => (v.includes("@") ? z.string().email().safeParse(v).success : /^[6-9]\d{9}$/.test(v.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, ""))),
+    "Enter a valid 10-digit mobile number or an email",
+  );
+
+const lookupSchema = z.object({ identifier: identifierSchema });
+
+const checkinSchema = z.object({
+  identifier: identifierSchema,
+  duration: z.string().min(1, "Choose how long you'll play"),
+  rig: z.string().min(1, "Choose a rig"),
 });
+
 
 type RegisterForm = z.input<typeof registerSchema>;
 type LookupForm = z.input<typeof lookupSchema>;
+type CheckinForm = z.input<typeof checkinSchema>;
 
-function RegisterPanel({ onDone }: { onDone: () => void }) {
+function RegisterPanel({ onDone, initialContact }: { onDone: () => void; initialContact: string }) {
   const [error, setError] = useState("");
   const form = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       name: "",
-      phone: "",
-      email: "",
+      phone: initialContact.includes("@") ? "" : initialContact,
+      email: initialContact.includes("@") ? initialContact : "",
       cityChoice: "Vijayawada",
       cityOther: "",
       stateChoice: "Andhra Pradesh",
@@ -379,7 +390,7 @@ function RegisterPanel({ onDone }: { onDone: () => void }) {
 
         <p className="text-xs text-muted-foreground">
           One registration per mobile number. Your visit date and time slot are taken from the venue clock: if we're open, this checks you in for
-          the current slot. Next time, just log in with your mobile number.
+          the current slot. Next time, just use Check in with your mobile number.
         </p>
         {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
         <Button type="submit" className="w-full font-racing uppercase tracking-widest" disabled={form.formState.isSubmitting} data-testid="button-register">
@@ -403,7 +414,6 @@ function LookupPanel({ onDone }: { onDone: () => void }) {
     try {
       const res = await playerApi.lookup(values.identifier.trim());
       playerAuth.save(res.token);
-      playerAuth.stashCheckin(res.checkin);
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.fields.identifier || err.message : "Something went wrong. Please try again.");
@@ -426,11 +436,185 @@ function LookupPanel({ onDone }: { onDone: () => void }) {
             </FormItem>
           )}
         />
-        <p className="text-xs text-muted-foreground">Either one works. Logging in during opening hours checks you in for the current slot.</p>
+        <p className="text-xs text-muted-foreground">See your past sessions, rigs and games. Logging in does not count a session; use Check in when you come to play.</p>
         {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-        <Button type="submit" variant="outline" className="w-full font-racing uppercase tracking-widest" disabled={form.formState.isSubmitting} data-testid="button-lookup">
-          {form.formState.isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Search className="w-4 h-4 mr-2" />}
-          Log in
+        <Button type="submit" className="w-full font-racing uppercase tracking-widest" disabled={form.formState.isSubmitting} data-testid="button-lookup">
+          {form.formState.isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <History className="w-4 h-4 mr-2" />}
+          See my history
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+function CheckinPanel({ onRegister }: { onRegister: (contact: string) => void }) {
+  const [rigs, setRigs] = useState<RigRef[] | null>(null); // null = still loading
+  const [rigsFailed, setRigsFailed] = useState(false);
+  const [error, setError] = useState("");
+  const [unknown, setUnknown] = useState(""); // contact that isn't registered yet
+  const [done, setDone] = useState<PublicCheckin | null>(null);
+  const form = useForm<CheckinForm>({
+    resolver: zodResolver(checkinSchema),
+    defaultValues: { identifier: "", duration: "", rig: "" },
+  });
+
+  const loadRigs = () => {
+    setRigsFailed(false);
+    publicApi.rigs().then(setRigs).catch(() => setRigsFailed(true));
+  };
+  useEffect(() => {
+    loadRigs();
+  }, []);
+
+  const onSubmit = async (values: CheckinForm) => {
+    setError("");
+    setUnknown("");
+    const identifier = values.identifier.trim();
+    try {
+      setDone(
+        await playerApi.checkIn({
+          identifier,
+          duration_minutes: Number(values.duration),
+          rig: values.rig,
+        }),
+      );
+    } catch (err) {
+      if (!(err instanceof ApiError)) return setError("Something went wrong. Please try again.");
+      if (err.status === 404) return setUnknown(identifier);
+      if (err.fields.identifier) form.setError("identifier", { message: err.fields.identifier });
+      else if (err.fields.duration_minutes) form.setError("duration", { message: err.fields.duration_minutes });
+      else if (err.fields.rig) {
+        // removed by the admin while this page was open
+        form.setValue("rig", "");
+        form.setError("rig", { message: err.fields.rig });
+        loadRigs();
+      } else setError(err.message);
+    }
+  };
+
+  if (done)
+    return (
+      <div className="text-center py-6 space-y-4" role="status" data-testid="panel-checkin-done">
+        <CheckCircle2 className="w-12 h-12 text-primary mx-auto" />
+        <div>
+          <h3 className="font-racing text-2xl uppercase tracking-tight text-foreground">
+            {done.status === "counted" ? "You're checked in" : "Already checked in"}
+          </h3>
+          <p className="text-sm text-muted-foreground mt-1">
+            {done.status === "counted"
+              ? `Have a great race, ${done.name}. This visit counts as one session.`
+              : `${done.name}, this slot was already counted, so no extra session was added. Your details below are up to date.`}
+          </p>
+        </div>
+        <dl className="grid sm:grid-cols-3 gap-2 text-sm">
+          {[
+            ["Slot", formatSlot(done.slot)],
+            ["Playing for", formatDuration(done.duration_minutes)],
+            ["Rig", done.rig.name],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-md border border-border/50 px-3 py-2">
+              <dt className="text-xs uppercase tracking-widest font-racing text-muted-foreground">{label}</dt>
+              <dd className="text-foreground break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <Button
+          type="button"
+          variant="outline"
+          className="font-racing uppercase tracking-widest text-xs"
+          onClick={() => {
+            form.reset();
+            setDone(null);
+            loadRigs();
+          }}
+          data-testid="button-checkin-another"
+        >
+          Check in another racer
+        </Button>
+      </div>
+    );
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" data-testid="form-checkin">
+        <FormField
+          control={form.control}
+          name="identifier"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className={labelCls}>Mobile number or email</FormLabel>
+              <FormControl>
+                <Input autoComplete="tel" placeholder="98765 43210" {...field} data-testid="input-checkin-identifier" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className="grid sm:grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="duration"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className={labelCls}>Slot</FormLabel>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <FormControl>
+                    <SelectTrigger data-testid="select-checkin-duration">
+                      <SelectValue placeholder="How long will you play?" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {DURATIONS.map((d) => (
+                      <SelectItem key={d.minutes} value={String(d.minutes)}>{d.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="rig"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className={labelCls}>Rig</FormLabel>
+                <Select value={field.value} onValueChange={field.onChange} disabled={!rigs?.length}>
+                  <FormControl>
+                    <SelectTrigger data-testid="select-checkin-rig">
+                      <SelectValue placeholder={rigs?.length === 0 ? "No rigs available yet" : "Choose your rig"} />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {(rigs ?? []).map((r) => (
+                      <SelectItem key={r.code} value={r.code}>{r.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {rigsFailed ? (
+                  <p className="text-xs text-destructive" role="alert" data-testid="text-rigs-failed">
+                    Couldn't load the rigs.{" "}
+                    <button type="button" className="underline" onClick={loadRigs}>Try again</button>
+                  </p>
+                ) : null}
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">At the venue? Check in here, no login needed. This counts as one session for the current slot.</p>
+        {unknown ? (
+          <div className="rounded-md border border-primary/40 bg-primary/10 px-4 py-3 text-sm space-y-2" role="alert" data-testid="text-checkin-unknown">
+            <p>We couldn't find a racer with {unknown}. Check it for typos, or register if this is your first visit.</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => onRegister(unknown)} data-testid="button-checkin-register">
+              <UserPlus className="w-4 h-4 mr-2" /> Register
+            </Button>
+          </div>
+        ) : null}
+        {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+        <Button type="submit" className="w-full font-racing uppercase tracking-widest" disabled={form.formState.isSubmitting} data-testid="button-checkin">
+          {form.formState.isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
+          Check in
         </Button>
       </form>
     </Form>
@@ -466,8 +650,40 @@ function VenueStatusBanner() {
   );
 }
 
+type Mode = "checkin" | "lookup" | "register";
+
+const TABS = [
+  { mode: "checkin", label: "Check in", icon: CalendarCheck },
+  { mode: "lookup", label: "Log in", icon: History },
+  { mode: "register", label: "New player", icon: UserPlus },
+] as const;
+
+/** Links that open a tab: /#checkin, /#login, and /#play for registering. */
+const HASH_MODES: Record<string, Mode> = { "#checkin": "checkin", "#login": "lookup", "#play": "register" };
+
 export default function PlayerSection() {
-  const [mode, setMode] = useState<"register" | "lookup">("register");
+  const [mode, setMode] = useState<Mode>(() => HASH_MODES[window.location.hash] ?? "register");
+  const [contact, setContact] = useState("");
+
+  useEffect(() => {
+    const openFromHash = () => {
+      const next = HASH_MODES[window.location.hash];
+      if (!next) return;
+      setMode(next);
+      // #checkin and #login have no element of their own to jump to
+      document.getElementById("play")?.scrollIntoView();
+    };
+    // On page load, jump once the sections above have their final height.
+    const timer = window.setTimeout(() => {
+      if (HASH_MODES[window.location.hash]) document.getElementById("play")?.scrollIntoView({ behavior: "instant" });
+    }, 150);
+    window.addEventListener("hashchange", openFromHash);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", openFromHash);
+    };
+  }, []);
+
   const [, navigate] = useLocation();
   const goToMe = () => navigate("/me");
 
@@ -494,9 +710,9 @@ export default function PlayerSection() {
           <div className="lg:col-span-2 space-y-3">
             {[
               "Register once: a few quick questions, no password",
-              "At the venue, log in with your mobile number to check in",
+              "At the venue, check in with your mobile number, slot and rig. No login needed",
               "Each 1-hour slot you visit counts as one session",
-              "Games you play on the rigs are saved to that session",
+              "Log in any time to see your history. It never counts a session",
             ].map((step, i) => (
               <Card key={step} className="border-border/40">
                 <CardContent className="p-4 flex items-start gap-3">
@@ -511,33 +727,36 @@ export default function PlayerSection() {
             </div>
           </div>
 
-          <Card className="lg:col-span-3 border-border/50 glow-border-red">
+          <Card className="order-first lg:order-none lg:col-span-3 border-border/50 glow-border-red">
             <CardContent className="p-6">
-              <div className="grid grid-cols-2 gap-2 mb-6" role="tablist">
-                <Button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "register"}
-                  variant={mode === "register" ? "default" : "outline"}
-                  onClick={() => setMode("register")}
-                  className="font-racing uppercase tracking-widest text-xs"
-                  data-testid="tab-register"
-                >
-                  <UserPlus className="w-4 h-4 mr-2" /> New player
-                </Button>
-                <Button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "lookup"}
-                  variant={mode === "lookup" ? "default" : "outline"}
-                  onClick={() => setMode("lookup")}
-                  className="font-racing uppercase tracking-widest text-xs"
-                  data-testid="tab-lookup"
-                >
-                  <Search className="w-4 h-4 mr-2" /> Log in
-                </Button>
+              <div className="grid grid-cols-3 gap-2 mb-6" role="tablist">
+                {TABS.map(({ mode: m, label, icon: Icon }) => (
+                  <Button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === m}
+                    variant={mode === m ? "default" : "outline"}
+                    onClick={() => setMode(m)}
+                    className="font-racing uppercase tracking-wide sm:tracking-widest text-[11px] sm:text-xs px-1 sm:px-4"
+                    data-testid={`tab-${m}`}
+                  >
+                    <Icon className="w-4 h-4 mr-2 hidden sm:block" /> {label}
+                  </Button>
+                ))}
               </div>
-              {mode === "register" ? <RegisterPanel onDone={goToMe} /> : <LookupPanel onDone={goToMe} />}
+              {mode === "checkin" ? (
+                <CheckinPanel
+                  onRegister={(c) => {
+                    setContact(c);
+                    setMode("register");
+                  }}
+                />
+              ) : mode === "lookup" ? (
+                <LookupPanel onDone={goToMe} />
+              ) : (
+                <RegisterPanel onDone={goToMe} initialContact={contact} />
+              )}
             </CardContent>
           </Card>
         </div>

@@ -27,7 +27,7 @@ function CheckinNotice({ result }: { result: CheckinResult }) {
   if (result.status === "already_counted")
     return (
       <span>
-        You're already checked in for <b>{formatSlot(result.slot)}</b>. Logging in again doesn't add another session.
+        You're already checked in for <b>{formatSlot(result.slot)}</b>. It counts as one session.
       </span>
     );
   return <span>The venue is closed right now, so no session was counted.</span>;
@@ -36,9 +36,8 @@ function CheckinNotice({ result }: { result: CheckinResult }) {
 export default function MePage() {
   const [, navigate] = useLocation();
   const [data, setData] = useState<PlayerPayload | null>(null);
-  const [notice, setNotice] = useState<CheckinResult | null>(() => playerAuth.takeCheckin());
+  const [notice] = useState<CheckinResult | null>(() => playerAuth.takeCheckin());
   const [error, setError] = useState("");
-  const [checkingIn, setCheckingIn] = useState(false);
 
   const handleError = (err: unknown) => {
     if (err instanceof ApiError && err.status === 401) {
@@ -57,19 +56,6 @@ export default function MePage() {
     playerApi.me().then(setData).catch(handleError);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const checkIn = async () => {
-    setCheckingIn(true);
-    try {
-      const res = await playerApi.checkIn();
-      setData(res);
-      setNotice(res.checkin);
-    } catch (err) {
-      handleError(err);
-    } finally {
-      setCheckingIn(false);
-    }
-  };
 
   const signOut = () => {
     playerAuth.clear();
@@ -163,9 +149,10 @@ export default function MePage() {
                   )}
                 </div>
                 {status?.current_slot && !status.checked_in ? (
-                  <Button onClick={checkIn} disabled={checkingIn} className="font-racing uppercase tracking-widest" data-testid="button-player-checkin">
-                    {checkingIn ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
-                    Check in
+                  <Button asChild className="font-racing uppercase tracking-widest" data-testid="button-player-checkin">
+                    <a href="/#checkin">
+                      <CalendarCheck className="w-4 h-4 mr-2" /> Check in
+                    </a>
                   </Button>
                 ) : null}
               </CardContent>
@@ -196,7 +183,7 @@ export default function MePage() {
                 {sessions.length === 0 ? (
                   <div className="text-center py-10 text-muted-foreground">
                     <p className="mb-1">No sessions yet.</p>
-                    <p className="text-sm">Log in at the venue during opening hours to check in.</p>
+                    <p className="text-sm">Check in at the venue during opening hours and your visit shows up here.</p>
                   </div>
                 ) : (
                   <div className="overflow-x-auto">

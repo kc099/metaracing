@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Menu, X, User } from "lucide-react";
+import { playerAuth } from "@/lib/api";
 
 const navLinks = [
   { label: "Home", href: "#home" },
@@ -13,6 +14,7 @@ const navLinks = [
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const loggedIn = Boolean(playerAuth.token());
   const [activeSection, setActiveSection] = useState("home");
 
   useEffect(() => {
@@ -88,12 +90,14 @@ export default function Navbar() {
 
           {/* Auth CTA area */}
           <div className="hidden lg:flex items-center gap-2 flex-shrink-0">
-            <Button size="sm" variant="ghost" asChild data-testid="button-nav-my-sessions">
-              <a href="/me">
-                <User className="w-3.5 h-3.5 mr-1.5" />
-                My Sessions
-              </a>
-            </Button>
+            {loggedIn ? (
+              <Button size="sm" variant="ghost" asChild data-testid="button-nav-my-sessions">
+                <a href="/me">
+                  <User className="w-3.5 h-3.5 mr-1.5" />
+                  My Sessions
+                </a>
+              </Button>
+            ) : null}
             <Button size="sm" asChild data-testid="button-play-now">
               <a href="/#play">Register to Play</a>
             </Button>
@@ -129,9 +133,11 @@ export default function Navbar() {
                 {link.label}
               </a>
             ))}
-            <Button variant="outline" asChild>
-              <a href="/me" onClick={() => setMobileOpen(false)}>My Sessions</a>
-            </Button>
+            {loggedIn ? (
+              <Button variant="outline" asChild>
+                <a href="/me" onClick={() => setMobileOpen(false)}>My Sessions</a>
+              </Button>
+            ) : null}
             <Button className="mt-1 w-full" asChild data-testid="button-mobile-play">
               <a href="/#play" onClick={() => setMobileOpen(false)}>Register to Play</a>
             </Button>

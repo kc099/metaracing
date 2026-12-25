@@ -1,5 +1,6 @@
 import type { SVGProps } from "react";
 import { Zap } from "lucide-react";
+import { playerAuth } from "@/lib/api";
 
 const footerLinks: Record<string, { label: string; href: string }[]> = {
   Explore: [
@@ -47,6 +48,7 @@ const tracks = [
 ];
 
 export default function Footer() {
+  const loggedIn = Boolean(playerAuth.token());
   return (
     <footer className="relative overflow-hidden border-t border-border/50" data-testid="footer">
       {/* Track ticker */}
@@ -103,7 +105,7 @@ export default function Footer() {
             <div key={category}>
               <h4 className="font-racing text-xs uppercase tracking-widest text-foreground mb-4">{category}</h4>
               <ul className="space-y-2">
-                {links.map((link) => {
+                {links.filter((l) => l.href !== "/me" || loggedIn).map((link) => {
                   const external = link.href.startsWith("http");
                   return (
                     <li key={link.label}>
