@@ -1,117 +1,139 @@
-import { useRef, useState } from "react";
-import { Volume2, VolumeX, Play, Pause } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Gift, Pause, Play } from "lucide-react";
+import { FESTIVE, isLive } from "@/lib/offers";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { LoopVideo } from "@/components/fx/motion";
+
+// Short racing loops from the venue footage (480x270, a few seconds each).
+const strip = [
+  { src: "cockpit", label: "Cockpit cam" },
+  { src: "wheel-to-wheel", label: "Wheel to wheel" },
+  { src: "rgb-wheel", label: "Lit-up wheel" },
+  { src: "neon-tunnel", label: "Full send" },
+  { src: "hands-on", label: "Hands on" },
+  { src: "the-grid", label: "The grid" },
+  { src: "pov", label: "Driver's eye" },
+  { src: "orange-vs-red", label: "Orange vs red" },
+  { src: "trophy-wall", label: "Trophy wall" },
+];
+
+function FilmTile({ src, label }: { src: string; label: string }) {
+  return (
+    <div className="film-frame flex-shrink-0 w-40 sm:w-52 lg:w-60 mx-1.5 sm:mx-2">
+      <div className="relative aspect-video overflow-hidden rounded-[3px] bg-black">
+        <LoopVideo src={`/mr-media/strip/${src}`} label={label} className="absolute inset-0 w-full h-full object-cover" />
+        <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 font-racing text-[10px] uppercase tracking-widest text-white">
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function FilmRow({ items, reverse = false, className = "" }: { items: typeof strip; reverse?: boolean; className?: string }) {
+  // the list is doubled so the marquee (which moves by -50%) loops seamlessly
+  const run = [...items, ...items];
+  return (
+    <div className={`overflow-hidden motion-reduce:overflow-x-auto ${className}`}>
+      <div
+        className={`flex w-max animate-marquee hover:[animation-play-state:paused] ${reverse ? "[animation-direction:reverse]" : ""}`}
+        style={{ animationDuration: reverse ? "70s" : "55s" }}
+      >
+        {run.map((c, i) => (
+          <FilmTile key={i} {...c} />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function VideoTeaser() {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(true);
-
-  const toggleMute = () => {
-    if (videoRef.current) {
-      videoRef.current.muted = !muted;
-      setMuted(!muted);
-    }
-  };
+  // phones get the 480p cut of the montage
+  const heroSrc = useMemo(
+    () => (window.matchMedia("(max-width: 767px)").matches ? "/mr-media/hero-montage-sm.mp4" : "/mr-media/hero-montage.mp4"),
+    [],
+  );
 
   const togglePlay = () => {
-    if (videoRef.current) {
-      if (playing) {
-        videoRef.current.pause();
-      } else {
-        videoRef.current.play();
-      }
-      setPlaying(!playing);
-    }
+    const v = videoRef.current;
+    if (!v) return;
+    if (playing) v.pause();
+    else v.play().catch(() => undefined);
+    setPlaying(!playing);
   };
 
   return (
-    <section className="relative w-full overflow-hidden" style={{ height: "56.25vw", maxHeight: "85vh", minHeight: "320px" }} data-testid="section-video-teaser">
-      {/* Video */}
-      <video
-        ref={videoRef}
-        src="/images/metaracing-teaser.mp4"
-        autoPlay
-        loop
-        muted
-        playsInline
-        className="absolute inset-0 w-full h-full object-cover"
-        data-testid="video-teaser"
-      />
+    <>
+      <section
+        id="home"
+        className="relative w-full overflow-hidden h-[58vh] sm:h-[66vh] max-h-[720px] min-h-[360px]"
+        data-testid="section-video-teaser"
+      >
+        <video
+          ref={videoRef}
+          src={heroSrc}
+          poster="/mr-media/hero-montage.webp"
+          autoPlay
+          loop
+          muted
+          playsInline
+          aria-label="MetaRacing: racers on our sim rigs"
+          className="absolute inset-0 w-full h-full object-cover"
+          data-testid="video-teaser"
+        />
 
-      {/* Dark overlay with gradient */}
-      <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-transparent to-background pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-background/30 via-transparent to-background/30 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/50 via-transparent to-background pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/60 via-transparent to-transparent pointer-events-none" />
 
-      {/* Top-left branding overlay */}
-      <div className="absolute top-0 left-0 right-0 flex items-start justify-between p-6 md:p-10">
-        <div className="flex items-center gap-3">
-          <img
-            src="/images/metaracing-logo.png"
-            alt="MetaRacing"
-            className="h-14 w-14 md:h-20 md:w-20 object-contain drop-shadow-lg"
-            data-testid="img-teaser-logo"
-          />
-          <div>
-            <div className="font-racing text-2xl md:text-4xl font-bold uppercase text-foreground tracking-widest glow-red leading-none">
-              Meta<span className="text-primary">Racing</span>
+        <div className="absolute bottom-0 left-0 right-0 pb-16 sm:pb-20 px-4 sm:px-6 md:px-10 flex items-end justify-between gap-3">
+          <div className="max-w-xl">
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <span className="sticker bg-primary text-primary-foreground -rotate-2">
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> Real rigs · Real racing
+              </span>
+              {isLive(FESTIVE) ? (
+                <a href="#pricing" className="sticker bg-amber-400 text-black rotate-1 hover:rotate-0 hover:scale-105 transition-transform" data-testid="link-festive-offer">
+                  <Gift className="w-3.5 h-3.5" /> Festive: {FESTIVE.simRacingOff}% off sim racing till {FESTIVE.untilLabel} →
+                </a>
+              ) : null}
             </div>
-            <div className="font-racing text-xs md:text-sm uppercase tracking-widest text-accent mt-1">
-              Simulator · FPV Arena · Bangalore
+            <h1 className="font-racing text-3xl sm:text-5xl md:text-6xl font-bold uppercase tracking-tight text-foreground leading-[0.95] drop-shadow-lg">
+              Race. <span className="text-primary">Compete.</span> Repeat.
+            </h1>
+            <p className="text-sm sm:text-base text-foreground/80 mt-2 mb-4">Sim racing, PS5, RC cars and VR in Vijayawada.</p>
+            <div className="flex flex-wrap gap-3">
+              <Button size="sm" asChild data-testid="button-teaser-book">
+                <a href="#play">Register to Play</a>
+              </Button>
+              <Button size="sm" variant="outline" asChild className="bg-background/30 backdrop-blur-sm" data-testid="button-teaser-explore">
+                <a href="#rigs">Meet the Rigs</a>
+              </Button>
             </div>
           </div>
-        </div>
 
-        <Badge
-          variant="outline"
-          className="border-primary/60 text-primary font-racing text-xs tracking-widest uppercase hidden sm:flex animate-neon-pulse"
-        >
-          Now Open
-        </Badge>
-      </div>
-
-      {/* Bottom controls + CTA */}
-      <div className="absolute bottom-0 left-0 right-0 p-6 md:p-10 flex items-end justify-between">
-        <div>
-          <p className="font-racing text-base md:text-xl uppercase tracking-widest text-foreground/80 mb-3">
-            Where <span className="text-primary">Speed</span> Meets <span className="text-accent">Reality</span>
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button size="sm" asChild data-testid="button-teaser-book">
-              <a href="#booking">Book Your Session</a>
-            </Button>
-            <Button size="sm" variant="outline" asChild data-testid="button-teaser-explore">
-              <a href="#experiences">Explore Experiences</a>
-            </Button>
-          </div>
-        </div>
-
-        {/* Video controls */}
-        <div className="flex items-center gap-2">
           <Button
             size="icon"
             variant="ghost"
             onClick={togglePlay}
-            className="bg-background/30 backdrop-blur-sm border border-white/10"
+            aria-label={playing ? "Pause video" : "Play video"}
+            className="bg-background/30 backdrop-blur-sm border border-white/10 flex-shrink-0"
             data-testid="button-video-play-pause"
           >
             {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={toggleMute}
-            className="bg-background/30 backdrop-blur-sm border border-white/10"
-            data-testid="button-video-mute"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </Button>
         </div>
-      </div>
+      </section>
 
-      {/* Racing speed line accents */}
-      <div className="absolute top-1/2 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent pointer-events-none" />
-    </section>
+      {/* Filmstrip of racing clips, overlapping the bottom of the hero */}
+      <div
+        className="relative z-10 -mt-12 sm:-mt-14 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
+        aria-label="Racing clips from MetaRacing"
+        data-testid="hero-filmstrip"
+      >
+        <FilmRow items={strip} />
+      </div>
+    </>
   );
 }

@@ -7,49 +7,38 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Loader2, Eye, EyeOff, ShieldCheck } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
+import { ApiError, staffApi, staffAuth } from "@/lib/api";
 
-const adminLoginSchema = z.object({
-  email: z.string().email("Enter a valid email"),
+const schema = z.object({
+  username: z.string().trim().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
 });
 
-type AdminLoginForm = z.infer<typeof adminLoginSchema>;
+type LoginForm = z.infer<typeof schema>;
 
+/**
+ * MetaRacing admin login. Uses MetaRacing staff accounts
+ * (python manage.py mr_create_staff), not Django admin users.
+ */
 export default function AdminLoginPage() {
   const [, navigate] = useLocation();
-  const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [showPw, setShowPw] = useState(false);
 
-  const form = useForm<AdminLoginForm>({
-    resolver: zodResolver(adminLoginSchema),
-    defaultValues: { email: "", password: "" },
+  const form = useForm<LoginForm>({
+    resolver: zodResolver(schema),
+    defaultValues: { username: "", password: "" },
   });
 
-  const onSubmit = async (data: AdminLoginForm) => {
-    setLoading(true);
+  const onSubmit = async (data: LoginForm) => {
+    setError("");
     try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Login failed");
-      }
-      const result = await res.json();
-      localStorage.setItem("mr_admin", JSON.stringify(result.admin));
-      if (typeof result.token === "string") {
-        localStorage.setItem("mr_admin_token", result.token);
-      }
+      const res = await staffApi.login(data.username, data.password);
+      staffAuth.save(res.token, res.staff.display_name);
       navigate("/admin/dashboard");
-    } catch (err: any) {
-      toast({ title: "Access Denied", description: err.message, variant: "destructive" });
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Login failed");
     }
   };
 
@@ -66,24 +55,24 @@ export default function AdminLoginPage() {
           <span className="font-racing text-2xl font-bold tracking-widest uppercase text-foreground">
             Admin <span className="text-primary">Panel</span>
           </span>
-          <p className="text-muted-foreground text-sm mt-1">Authorized access only</p>
+          <p className="text-muted-foreground text-sm mt-1">MetaRacing staff only</p>
         </div>
 
         <Card className="border-border/50">
           <CardHeader className="pb-2">
-            <h1 className="font-racing text-xl font-bold uppercase tracking-wide text-foreground">Admin Sign In</h1>
+            <h1 className="font-racing text-xl font-bold uppercase tracking-wide text-foreground">Staff sign in</h1>
           </CardHeader>
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
-                  name="email"
+                  name="username"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-xs uppercase tracking-widest font-racing">Admin Email</FormLabel>
+                      <FormLabel className="text-xs uppercase tracking-widest font-racing">Username</FormLabel>
                       <FormControl>
-                        <Input type="email" placeholder="admin@metaracing.in" {...field} />
+                        <Input autoComplete="username" autoCapitalize="none" {...field} data-testid="input-staff-username" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -99,12 +88,14 @@ export default function AdminLoginPage() {
                         <div className="relative">
                           <Input
                             type={showPw ? "text" : "password"}
-                            placeholder="••••••••"
+                            autoComplete="current-password"
                             {...field}
+                            data-testid="input-staff-password"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPw(!showPw)}
+                            aria-label={showPw ? "Hide password" : "Show password"}
                             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                           >
                             {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -115,13 +106,10 @@ export default function AdminLoginPage() {
                     </FormItem>
                   )}
                 />
-                <Button
-                  type="submit"
-                  className="w-full font-racing uppercase tracking-widest"
-                  disabled={loading}
-                >
-                  {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                  {loading ? "Verifying..." : "Access Dashboard"}
+                {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+                <Button type="submit" className="w-full font-racing uppercase tracking-widest" disabled={form.formState.isSubmitting} data-testid="button-staff-login">
+                  {form.formState.isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  {form.formState.isSubmitting ? "Signing in..." : "Open dashboard"}
                 </Button>
               </form>
             </Form>

@@ -1,15 +1,12 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Menu, X, User, LogOut, LayoutDashboard } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
-import { useLocation } from "wouter";
+import { Menu, X, User } from "lucide-react";
 
 const navLinks = [
   { label: "Home", href: "#home" },
-  { label: "Experiences", href: "#experiences" },
   { label: "Sim Racing", href: "#sim-racing" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Leaderboard", href: "#leaderboard" },
+  { label: "The Rigs", href: "#rigs" },
+  { label: "Race Menu", href: "#pricing" },
   { label: "Contact", href: "#contact" },
 ];
 
@@ -17,13 +14,11 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("home");
-  const { customer, logout } = useAuth();
-  const [, navigate] = useLocation();
 
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 40);
-      const sections = ["home", "experiences", "sim-racing", "pricing", "leaderboard", "booking"];
+      const sections = ["home", "sim-racing", "rigs", "pricing", "garage", "play", "contact"];
       for (const sec of sections) {
         const el = document.getElementById(sec);
         if (el) {
@@ -39,17 +34,12 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleLogout = () => {
-    logout();
-    navigate("/");
-  };
-
   return (
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled
+        scrolled || mobileOpen
           ? "bg-background/95 backdrop-blur-md border-b border-border/50"
-          : "bg-transparent"
+          : "bg-gradient-to-b from-black/80 via-black/40 to-transparent"
       }`}
       data-testid="navbar"
     >
@@ -58,9 +48,11 @@ export default function Navbar() {
           {/* Logo — bigger, name hides on scroll */}
           <a href="/" className="flex items-center gap-2.5 flex-shrink-0" data-testid="link-logo">
             <img
-              src="/images/metaracing-logo.png"
-              alt="MetaRacing Logo"
-              className={`object-contain transition-all duration-300 ${scrolled ? "h-9 w-9" : "h-12 w-12"}`}
+              src="/images/metaracing-mark.png"
+              alt="MetaRacing logo"
+              width={240}
+              height={172}
+              className={`object-contain w-auto transition-all duration-300 ${scrolled ? "h-8" : "h-10"}`}
             />
             <span
               className={`font-racing font-bold tracking-widest uppercase glow-red text-foreground transition-all duration-300 overflow-hidden ${
@@ -72,7 +64,7 @@ export default function Navbar() {
           </a>
 
           {/* Desktop Nav */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-1">
             {navLinks.map((link) => (
               <a
                 key={link.href}
@@ -95,43 +87,26 @@ export default function Navbar() {
           </div>
 
           {/* Auth CTA area */}
-          <div className="hidden md:flex items-center gap-2 flex-shrink-0">
-            {customer ? (
-              <>
-                <Button size="sm" asChild data-testid="button-book-now">
-                  <a href="/book">Book Now</a>
-                </Button>
-                <Button size="sm" variant="outline" asChild data-testid="button-dashboard">
-                  <a href="/dashboard">
-                    <LayoutDashboard className="w-3.5 h-3.5 mr-1.5" />
-                    My Dashboard
-                  </a>
-                </Button>
-                <Button size="sm" variant="ghost" onClick={handleLogout} data-testid="button-nav-logout">
-                  <LogOut className="w-3.5 h-3.5" />
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button size="sm" variant="ghost" asChild data-testid="button-nav-login">
-                  <a href="/login">
-                    <User className="w-3.5 h-3.5 mr-1.5" />
-                    Login
-                  </a>
-                </Button>
-                <Button size="sm" asChild data-testid="button-book-now">
-                  <a href="#booking">Book Now</a>
-                </Button>
-              </>
-            )}
+          <div className="hidden lg:flex items-center gap-2 flex-shrink-0">
+            <Button size="sm" variant="ghost" asChild data-testid="button-nav-my-sessions">
+              <a href="/me">
+                <User className="w-3.5 h-3.5 mr-1.5" />
+                My Sessions
+              </a>
+            </Button>
+            <Button size="sm" asChild data-testid="button-play-now">
+              <a href="/#play">Register to Play</a>
+            </Button>
           </div>
 
           {/* Mobile toggle */}
           <Button
             size="icon"
             variant="ghost"
-            className="md:hidden"
+            className="lg:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
             data-testid="button-mobile-menu"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -141,7 +116,7 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className="md:hidden bg-background/98 backdrop-blur-md border-b border-border/50" data-testid="mobile-menu">
+        <div className="lg:hidden bg-background border-b border-border/50 max-h-[calc(100dvh-4rem)] overflow-y-auto" data-testid="mobile-menu">
           <div className="px-4 py-4 flex flex-col gap-2">
             {navLinks.map((link) => (
               <a
@@ -154,26 +129,12 @@ export default function Navbar() {
                 {link.label}
               </a>
             ))}
-            {customer ? (
-              <>
-                <Button className="mt-1" asChild>
-                  <a href="/book">Book Now</a>
-                </Button>
-                <Button className="mt-1" variant="outline" asChild>
-                  <a href="/dashboard">My Dashboard</a>
-                </Button>
-                <Button variant="ghost" onClick={handleLogout}>Sign Out</Button>
-              </>
-            ) : (
-              <>
-                <Button variant="outline" asChild>
-                  <a href="/login">Login</a>
-                </Button>
-                <Button className="mt-1 w-full" asChild data-testid="button-mobile-book">
-                  <a href="#booking">Book Now</a>
-                </Button>
-              </>
-            )}
+            <Button variant="outline" asChild>
+              <a href="/me" onClick={() => setMobileOpen(false)}>My Sessions</a>
+            </Button>
+            <Button className="mt-1 w-full" asChild data-testid="button-mobile-play">
+              <a href="/#play" onClick={() => setMobileOpen(false)}>Register to Play</a>
+            </Button>
           </div>
         </div>
       )}

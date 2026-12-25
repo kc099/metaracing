@@ -1,16 +1,43 @@
-import { Instagram, Youtube, Twitter, Facebook, Zap } from "lucide-react";
+import type { SVGProps } from "react";
+import { Zap } from "lucide-react";
 
-const footerLinks = {
-  Experiences: ["Racing Simulator", "FPV RC Arena", "Group Events", "Corporate Packages"],
-  Company: ["About Us", "Our Story", "Careers", "Press"],
-  Support: ["FAQ", "Safety Rules", "Terms of Service", "Privacy Policy"],
+const footerLinks: Record<string, { label: string; href: string }[]> = {
+  Explore: [
+    { label: "Sim Racing", href: "/#sim-racing" },
+    { label: "The Rigs", href: "/#rigs" },
+    { label: "Race Menu", href: "/#pricing" },
+    { label: "Register to Play", href: "/#play" },
+    { label: "My Sessions", href: "/me" },
+  ],
+  Visit: [
+    { label: "Contact", href: "/#contact" },
+    { label: "Instagram", href: "https://www.instagram.com/metaracing.hq/" },
+    { label: "Facebook", href: "https://www.facebook.com/share/1NSsJFPgVw/" },
+  ],
 };
 
+// lucide-react's brand icons are deprecated, so these two are drawn here (same 24px stroke style).
+function InstagramIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <rect x="2" y="2" width="20" height="20" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+function FacebookIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+  );
+}
+
 const socialLinks = [
-  { icon: Instagram, href: "#", label: "Instagram" },
-  { icon: Youtube, href: "#", label: "YouTube" },
-  { icon: Twitter, href: "#", label: "Twitter" },
-  { icon: Facebook, href: "#", label: "Facebook" },
+  { icon: InstagramIcon, href: "https://www.instagram.com/metaracing.hq/", label: "Instagram" },
+  { icon: FacebookIcon, href: "https://www.facebook.com/share/1NSsJFPgVw/", label: "Facebook" },
 ];
 
 const tracks = [
@@ -35,21 +62,19 @@ export default function Footer() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
           {/* Brand */}
-          <div className="col-span-2 md:col-span-4 lg:col-span-2">
-            <div className="flex items-center gap-2 mb-4">
-              <img
-                src="/images/metaracing-logo.png"
-                alt="MetaRacing Logo"
-                className="h-10 w-10 object-contain"
-              />
-              <span className="font-racing text-xl font-bold tracking-widest uppercase text-foreground">
-                Meta<span className="text-primary">Racing</span>
-              </span>
-            </div>
+          <div className="col-span-2">
+            <img
+              src="/images/metaracing-logo-full.webp"
+              alt="MetaRacing: Race. Compete. Repeat."
+              width={640}
+              height={617}
+              loading="lazy"
+              className="h-32 w-auto mb-4 -ml-2"
+            />
             <p className="text-sm text-muted-foreground leading-relaxed max-w-xs mb-6">
-              Bangalore's premier racing simulator and FPV drone racing destination. Where digital meets adrenaline.
+              Vijayawada's sim racing, PS5, RC car racing and VR destination.
             </p>
 
             {/* Social links */}
@@ -60,9 +85,11 @@ export default function Footer() {
                   <a
                     key={social.label}
                     href={social.href}
-                    aria-label={social.label}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`MetaRacing on ${social.label}`}
                     data-testid={`link-social-${social.label.toLowerCase()}`}
-                    className="w-9 h-9 rounded-md bg-secondary border border-border/40 flex items-center justify-center text-muted-foreground hover-elevate transition-colors"
+                    className="w-10 h-10 rounded-md bg-secondary border border-border/40 flex items-center justify-center text-muted-foreground hover:text-primary hover-elevate transition-colors"
                   >
                     <Icon className="w-4 h-4" />
                   </a>
@@ -76,17 +103,21 @@ export default function Footer() {
             <div key={category}>
               <h4 className="font-racing text-xs uppercase tracking-widest text-foreground mb-4">{category}</h4>
               <ul className="space-y-2">
-                {links.map((link) => (
-                  <li key={link}>
-                    <a
-                      href="#"
-                      data-testid={`link-footer-${link.toLowerCase().replace(/\s/g, "-")}`}
-                      className="text-sm text-muted-foreground transition-colors"
-                    >
-                      {link}
-                    </a>
-                  </li>
-                ))}
+                {links.map((link) => {
+                  const external = link.href.startsWith("http");
+                  return (
+                    <li key={link.label}>
+                      <a
+                        href={link.href}
+                        {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                        data-testid={`link-footer-${link.label.toLowerCase().replace(/\s/g, "-")}`}
+                        className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -97,6 +128,9 @@ export default function Footer() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-muted-foreground">
             &copy; {new Date().getFullYear()} MetaRacing. All rights reserved.
+            <a href="/admin" className="ml-3 underline underline-offset-2 hover:text-primary" data-testid="link-staff-login">
+              Staff login
+            </a>
           </p>
           <p className="text-xs text-muted-foreground font-racing uppercase tracking-widest">
             Built for Speed. Built for <span className="text-primary">Champions.</span>

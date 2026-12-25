@@ -7,37 +7,72 @@ node_modules/
 .pnp / .yarn/
 
 # ── Build outputs ─────────────────────────
-dist/  build/  out/  server/public/
+dist/
+build/
+out/
+server/public/
 
 # ── Environment & secrets ─────────────────
-.env  .env.local  .env.*  *.env
+.env
+.env.local
+.env.*
+*.env
+!.env.example
 
 # ── Logs ──────────────────────────────────
-logs/  *.log  npm-debug.log*  yarn-error.log*
+logs/
+*.log
+npm-debug.log*
+yarn-error.log*
 
 # ── OS files ──────────────────────────────
-.DS_Store  Thumbs.db  Desktop.ini
+.DS_Store
+Thumbs.db
+Desktop.ini
 
 # ── Editor & IDE ──────────────────────────
-.vscode/  .idea/  *.swp  *~
+.vscode/
+.idea/
+*.swp
+*~
 
 # ── Vite / TypeScript ─────────────────────
-vite.config.ts.*  *.tsbuildinfo
+vite.config.ts.*
+*.tsbuildinfo
 
 # ── Cache ─────────────────────────────────
-.cache/  .turbo/  .eslintcache
+.cache/
+.turbo/
+.eslintcache
 
 # ── Testing ───────────────────────────────
-coverage/  .nyc_output/
+coverage/
+.nyc_output/
 
 # ── Replit-specific (do not push) ─────────
-.replit  replit.nix  .upm/  .config/  .local/  .agents/
+.replit
+replit.nix
+.upm/
+.config/
+.local/
+.agents/
 
 # ── Miscellaneous ─────────────────────────
-*.tar.gz  *.zip  *.tgz  .tmp/
+*.tar.gz
+*.zip
+*.tgz
+.tmp/
 
 # ── Generated / AI assets (large files) ───
 # Uncomment to exclude media from git:
 # client/public/images/*.mp4
 # client/public/images/*.png
 # attached_assets/
+.gstack/
+
+# ── Raw photos/videos dropped in the project root (web versions live in client/public) ──
+/*.jpg
+/*.jpeg
+/*.png
+/*.mp4
+/*.mov
